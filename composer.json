@@ -1,0 +1,60 @@
+{
+    "name": "ismailnakkar/laravel-form-fields",
+    "description": "The accessible core of a Blade form field: its error read once from the bag, aria-invalid and aria-describedby, the posted name, old input refilled, a select's options and a refused form's error summary, under the app's own markup.",
+    "keywords": [
+        "laravel",
+        "blade",
+        "forms",
+        "validation",
+        "accessibility",
+        "aria"
+    ],
+    "homepage": "https://github.com/ismailnakkar/laravel-form-fields",
+    "license": "MIT",
+    "type": "library",
+    "authors": [
+        {
+            "name": "Ismail Nakkar",
+            "email": "juge.steam@gmail.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/ismailnakkar/laravel-form-fields/issues"
+    },
+    "require": {
+        "php": "^8.4",
+        "illuminate/contracts": "^13.0",
+        "illuminate/http": "^13.0",
+        "illuminate/support": "^13.0",
+        "illuminate/view": "^13.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.16",
+        "laravel/pint": "^1.27",
+        "orchestra/testbench": "^11.0",
+        "phpunit/phpunit": "^12.5.8 || ^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "FormFields\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "FormFields\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit",
+        "lint": "vendor/bin/pint",
+        "analyse": "vendor/bin/phpstan analyse --memory-limit=1G",
+        "check": [
+            "@lint --test",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

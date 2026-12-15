@@ -21,7 +21,7 @@ change to one is a major release.
 
 ## Install
 
-Needs PHP 8.4+ and Laravel 13.
+Needs PHP 8.4+ and Laravel 13.10+.
 
 ```bash
 composer require ismailnakkar/laravel-form-fields
@@ -342,7 +342,9 @@ message in the bag's order, saying what its error line says.
 
 ## Upgrading
 
-1.0.0 is the first release: there is nothing to upgrade from.
+### From 1.0
+
+1.1 requires Laravel 13.10 or newer; nothing else changes.
 
 ## Licence
 

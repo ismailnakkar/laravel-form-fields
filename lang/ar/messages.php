@@ -6,7 +6,7 @@ return [
     'error' => [
         'prefix' => 'خطأ:',
     ],
-    'summary' => [
+    'error-summary' => [
         'title' => 'هناك مشكلة',
     ],
     'flag-filter' => [

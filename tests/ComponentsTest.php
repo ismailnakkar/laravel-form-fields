@@ -444,7 +444,7 @@ final class ComponentsTest extends TestCase
             . '<h2 class="ff-error-summary__title">There is a problem</h2><ul class="ff-error-summary__list">'
             . '<li><a href="#email">Enter your email.</a></li><li><a href="#rates-US">Not a number.</a></li><li><a href="#captcha">Solve the CAPTCHA.</a></li>'
             . '</ul></div>',
-            '<x-form-fields::summary :ids="[\'cf-turnstile-response\' => \'captcha\']" class="form-summary" tabindex="0" />',
+            '<x-form-fields::error-summary :ids="[\'cf-turnstile-response\' => \'captcha\']" class="form-summary" tabindex="0" />',
         );
     }
 
@@ -452,11 +452,11 @@ final class ComponentsTest extends TestCase
     {
         $this->shareErrors(['email' => 'Taken.'], 'invite');
 
-        $this->assertHtml('', '<x-form-fields::summary />');
+        $this->assertHtml('', '<x-form-fields::error-summary />');
         $this->assertHtml(
             '<div class="ff-error-summary" data-error-summary tabindex="-1"><h2 class="ff-error-summary__title">There is a problem</h2>'
             . '<ul class="ff-error-summary__list"><li><a href="#invite-email">Taken.</a></li></ul></div>',
-            '<x-form-fields::summary bag="invite" />',
+            '<x-form-fields::error-summary bag="invite" />',
         );
     }
 
@@ -608,7 +608,7 @@ final class ComponentsTest extends TestCase
             '<div class="ff-error-summary" data-error-summary tabindex="-1"><h2 class="ff-error-summary__title">Il y a un problème</h2>'
             . '<ul class="ff-error-summary__list"><li><a href="#email">Adresse invalide.</a></li></ul></div>'
             . '<p id="email-error" class="ff-error"><span class="ff-visually-hidden">Erreur :</span> Adresse invalide.</p>',
-            '<x-form-fields::summary /><x-form-fields::error name="email" />',
+            '<x-form-fields::error-summary /><x-form-fields::error name="email" />',
         );
     }
 

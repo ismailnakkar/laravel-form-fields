@@ -14,7 +14,7 @@ Accessible Blade form fields. The package works out what a control must say; the
 
 Two ways to use it:
 
-- **[The components](#components)** (`<x-form-fields::field>`, `::checkbox`, `::radios`, `::error`, `::summary`,
+- **[The components](#components)** (`<x-form-fields::field>`, `::checkbox`, `::radios`, `::error`, `::error-summary`,
   `::flag-filter`, and the primitives `::label`, `::hint` and `::radio` for a widget of the page's own): one fixed markup in GOV.UK's order and patterns, with stable class names. The app keeps only its
   CSS, aimed at those classes and at `[aria-invalid="true"]`, and its words, in `lang/vendor/form-fields`. The package
   ships these views, their translations (en, ar, es, fr) and an auto-discovered service provider; it ships no CSS,
@@ -30,7 +30,7 @@ and class names, are a promise, pinned by tests: a change to one is a major rele
 Needs PHP 8.4+ and Laravel 13.10+.
 
 ```bash
-composer require ismailnakkar/laravel-form-fields:^1.2
+composer require ismailnakkar/laravel-form-fields:^2.0
 ```
 
 The service provider is discovered by itself.
@@ -205,7 +205,7 @@ names it in `aria-describedby`, so a screen reader reads it there.
 <p id="captcha-error" class="ff-error"><span class="ff-visually-hidden">Error:</span> Solve the CAPTCHA.</p>
 ```
 
-### `<x-form-fields::summary>`
+### `<x-form-fields::error-summary>`
 
 A refused form's error summary, GOV.UK's, at the form's top: a heading, then a line per refused field, each a plain
 link to its control ([the summary](#the-summary)); nothing when nothing was refused. Props `bag` and `ids`, as
@@ -215,7 +215,7 @@ focuses reads its own line. `data-error-summary` and `tabindex="-1"` are there f
 `data-focus-invalid`, so a screen reader hears what was refused before it goes through the fields.
 
 ```blade
-<x-form-fields::summary :ids="['cf-turnstile-response' => 'captcha']" />
+<x-form-fields::error-summary :ids="['cf-turnstile-response' => 'captcha']" />
 ```
 
 ```html
@@ -356,7 +356,7 @@ in `lang/vendor/form-fields/{locale}/messages.php`, which Laravel merges over th
 | Key                     | English              | Where                                     |
 |-------------------------|----------------------|-------------------------------------------|
 | `error.prefix`          | `Error:`             | before every error line, visually hidden  |
-| `summary.title`         | `There is a problem` | the error summary's heading               |
+| `error-summary.title`   | `There is a problem` | the error summary's heading               |
 | `flag-filter.any`       | `Any`                | a flag filter's blank option              |
 | `flag-filter.yes`       | `Yes`                | a flag filter's `1`                       |
 | `flag-filter.no`        | `No`                 | a flag filter's `0`                       |
@@ -680,6 +680,16 @@ message in the bag's order, saying what its error line says.
 service provider for PHPStan, so it sees the package's views.
 
 ## Upgrading
+
+### From 1.2
+
+The error summary is named as GOV.UK names it: `<x-form-fields::summary>` is now `<x-form-fields::error-summary>`, and
+its heading's key `summary.title` is now `error-summary.title` (move an override in `lang/vendor/form-fields`). Its
+markup is unchanged. The core `ErrorSummary::of()` is unchanged.
+
+```bash
+composer require ismailnakkar/laravel-form-fields:^2.0
+```
 
 ### From 1.1
 

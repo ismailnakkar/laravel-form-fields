@@ -73,18 +73,31 @@ enum ControlType: string
         return $this->traits()->takesPosition;
     }
 
+    /**
+     * Whether HTML applies `readonly` to it: a text-like input (text, search, url, tel, email, password), a number, a
+     * date or time input and a textarea. Every other control ignores `readonly`, and CSS's `:read-only` matches it
+     * always (a checkbox, a radio, a select, a file, a colour, a range, a hidden input, a button), so a read-only look
+     * belongs only on a control that takes it.
+     */
+    public function takesReadOnly(): bool
+    {
+        return $this->traits()->takesReadOnly;
+    }
+
     private function traits(): TypeTraits
     {
         return match ($this) {
-            self::select   => new TypeTraits(Element::select, refills: true, marksRefusal: true, checkable: false, takesPosition: false),
-            self::textarea => new TypeTraits(Element::textarea, refills: true, marksRefusal: true, checkable: false, takesPosition: false),
-            self::color, self::date, self::datetimeLocal, self::email, self::month, self::number, self::range,
-            self::search, self::tel, self::text, self::time, self::url, self::week => new TypeTraits(Element::input, refills: true, marksRefusal: true, checkable: false, takesPosition: false),
-            self::hidden                                                           => new TypeTraits(Element::input, refills: true, marksRefusal: false, checkable: false, takesPosition: false),
-            self::checkbox                                                         => new TypeTraits(Element::input, refills: false, marksRefusal: true, checkable: true, takesPosition: false),
-            self::radio                                                            => new TypeTraits(Element::input, refills: false, marksRefusal: false, checkable: true, takesPosition: true),
-            self::file, self::password                                             => new TypeTraits(Element::input, refills: false, marksRefusal: true, checkable: false, takesPosition: false),
-            self::button, self::image, self::reset, self::submit                   => new TypeTraits(Element::input, refills: false, marksRefusal: false, checkable: false, takesPosition: false),
+            self::select   => new TypeTraits(Element::select, refills: true, marksRefusal: true, checkable: false, takesPosition: false, takesReadOnly: false),
+            self::textarea => new TypeTraits(Element::textarea, refills: true, marksRefusal: true, checkable: false, takesPosition: false, takesReadOnly: true),
+            self::date, self::datetimeLocal, self::email, self::month, self::number, self::search, self::tel, self::text,
+            self::time, self::url, self::week                    => new TypeTraits(Element::input, refills: true, marksRefusal: true, checkable: false, takesPosition: false, takesReadOnly: true),
+            self::color, self::range                             => new TypeTraits(Element::input, refills: true, marksRefusal: true, checkable: false, takesPosition: false, takesReadOnly: false),
+            self::hidden                                         => new TypeTraits(Element::input, refills: true, marksRefusal: false, checkable: false, takesPosition: false, takesReadOnly: false),
+            self::checkbox                                       => new TypeTraits(Element::input, refills: false, marksRefusal: true, checkable: true, takesPosition: false, takesReadOnly: false),
+            self::radio                                          => new TypeTraits(Element::input, refills: false, marksRefusal: false, checkable: true, takesPosition: true, takesReadOnly: false),
+            self::password                                       => new TypeTraits(Element::input, refills: false, marksRefusal: true, checkable: false, takesPosition: false, takesReadOnly: true),
+            self::file                                           => new TypeTraits(Element::input, refills: false, marksRefusal: true, checkable: false, takesPosition: false, takesReadOnly: false),
+            self::button, self::image, self::reset, self::submit => new TypeTraits(Element::input, refills: false, marksRefusal: false, checkable: false, takesPosition: false, takesReadOnly: false),
         };
     }
 }

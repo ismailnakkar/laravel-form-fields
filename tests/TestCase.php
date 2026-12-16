@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FormFields\Tests;
 
 use Dom\HTMLDocument;
+use FormFields\FormFieldsServiceProvider;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Support\Facades\Session;
@@ -18,6 +19,12 @@ use Orchestra\Testbench\TestCase as Testbench;
 #[WithConfig('view.cache', false)]
 abstract class TestCase extends Testbench
 {
+    /** @return list<class-string> */
+    protected function getPackageProviders($app): array
+    {
+        return [FormFieldsServiceProvider::class];
+    }
+
     /** @param  array<string, string|list<string>>  $errors  each field's message, or its messages in order */
     protected function shareErrors(array $errors, string $bag = 'default'): void
     {

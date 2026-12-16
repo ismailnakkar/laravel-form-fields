@@ -1,13 +1,14 @@
 {
     "name": "ismailnakkar/laravel-form-fields",
-    "description": "The accessible core of a Blade form field: its error read once from the bag, aria-invalid and aria-describedby, the posted name, old input refilled, a select's options and a refused form's error summary, under the app's own markup.",
+    "description": "Accessible Blade form fields: a field's error read once from the bag, aria-invalid and aria-describedby, the posted name, old input refilled, a select's options and a refused form's error summary, as a core under the app's own markup or as components of one fixed, tested markup that the app styles.",
     "keywords": [
         "laravel",
         "blade",
         "forms",
         "validation",
         "accessibility",
-        "aria"
+        "aria",
+        "components"
     ],
     "homepage": "https://github.com/ismailnakkar/laravel-form-fields",
     "license": "MIT",
@@ -26,6 +27,7 @@
         "illuminate/contracts": "^13.10",
         "illuminate/http": "^13.10",
         "illuminate/support": "^13.10",
+        "illuminate/translation": "^13.10",
         "illuminate/view": "^13.10"
     },
     "require-dev": {
@@ -42,6 +44,13 @@
     "autoload-dev": {
         "psr-4": {
             "FormFields\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "FormFields\\FormFieldsServiceProvider"
+            ]
         }
     },
     "scripts": {

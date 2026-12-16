@@ -1,7 +1,6 @@
 # laravel-form-fields
 
-The accessible core of a Blade form field, under the app's own markup. An app's field component builds a
-`FormFields\Control` and draws it; the package works out what the control must say, the app how it looks:
+Accessible Blade form fields. The package works out what a control must say; the app decides how it looks:
 
 - its error, read once from the bag a refused submit flashed back, by its dotted key, and the ids of its error line
   (`{id}-error`) and its hint (`{id}-hint`);
@@ -13,23 +12,358 @@ The accessible core of a Blade form field, under the app's own markup. An app's 
 - a select's options, the chosen one compared as text;
 - a refused form's error summary: a line per refused field, each a link to its control's id.
 
-No views, styles, service provider, config, routes or translations: the label, the wrapper, the error line's element
-and every class stay the app's.
+Two ways to use it:
 
-Stable: from 1.0 it grows only by addition. The attributes printed and the ids made are a promise, pinned by tests: a
-change to one is a major release.
+- **[The components](#components)** (`<x-form-fields::field>`, `::checkbox`, `::radios`, `::error`, `::summary`,
+  `::flag-filter`, and the primitives `::label`, `::hint` and `::radio` for a widget of the page's own): one fixed markup in GOV.UK's order and patterns, with stable class names. The app keeps only its
+  CSS, aimed at those classes and at `[aria-invalid="true"]`, and its words, in `lang/vendor/form-fields`. The package
+  ships these views, their translations (en, ar, es, fr) and an auto-discovered service provider; it ships no CSS,
+  config, routes or migrations, and publishes nothing.
+- **[The core under your own markup](#the-core-under-your-own-markup)**: an app's own component builds a
+  `FormFields\Control` and draws it.
+
+Stable: from 1.0 it grows only by addition. The attributes printed, the ids made, and from 1.2 the components' markup
+and class names, are a promise, pinned by tests: a change to one is a major release.
 
 ## Install
 
 Needs PHP 8.4+ and Laravel 13.10+.
 
 ```bash
-composer require ismailnakkar/laravel-form-fields
+composer require ismailnakkar/laravel-form-fields:^1.2
 ```
 
-## Use
+The service provider is discovered by itself.
 
-The app's component takes the props it needs and builds the control once:
+## Components
+
+Each component is a class under `FormFields\View\Components`, registered as `form-fields` (`<x-form-fields::field>`),
+over the core below: `Control`, `FieldError` and `ErrorSummary`. A page passes the default value only; a refused
+submit's old input, its error and its marks come back by themselves.
+
+Never override the views (`resources/views/vendor/form-fields`): the markup is the promise, the same in every app and
+pinned by the package's tests. Style the classes instead, and reword a line in the translations.
+
+### `<x-form-fields::field>`
+
+An input, a select or a textarea: the label, the hint, the error line, then the control (GOV.UK's order), between its
+prefix and suffix when it has them. The caller's attributes (`class`, `placeholder`, `required`, `rows`, `inputmode`,
+`dir`, `data-*`, …) go on the control, after the package's; a `class` joins the control's own.
+
+| Prop          | What it does                                                                                              |
+|---------------|-----------------------------------------------------------------------------------------------------------|
+| `name`        | as posted, brackets or dots ([the name](#the-name)); required                                             |
+| `label`       | the label's text; a `label` slot in its place takes markup (a note beside it, a required mark)           |
+| `labelHidden` | the label read by a screen reader only (`ff-visually-hidden`): a search box whose placeholder says what it is |
+| `id`          | the control's id; the key as an id when null ([the ids](#the-error))                                      |
+| `type`        | an input's type, `select` or `textarea` (a `ControlType` or its value); `text` by default                 |
+| `value`       | the default the control shows when no refused submit gives one back                                       |
+| `options`     | a select's labels by value                                                                                |
+| `blank`       | a select's first option, of value `''`, with this label                                                   |
+| `bag`         | an error bag's name or a form's own `MessageBag`                                                          |
+| `key`         | the key its error and old input are filed under where the name does not give it (a `urls[]` row's `urls.2`) |
+| `readsError`  | false where the page says the field's error elsewhere                                                     |
+| `refills`     | false where old input is another form's (one dialog per row)                                              |
+| `oneTimeCode` | never refilled; the control asks for `autocomplete="one-time-code"` unless the caller names its own       |
+| `control`     | a package's attributes for the `<input>` (laravel-settings' `FieldData::inputAttributes()`)               |
+| `wrapper`     | the outer `<div>`'s attributes, for layout only ([the wrapper](#the-wrapper))                             |
+
+These are `Control::of()`'s arguments ([the control](#the-control)) but `position` and `checked`: a field never draws a
+radio or a checkbox (`<x-form-fields::radios>`, `<x-form-fields::checkbox>`), nor a hidden input or a button, and
+throws an `InvalidArgumentException` for one. A field with no label throws a `LogicException` as it renders.
+
+| Slot          | What it holds                                                                                             |
+|---------------|-----------------------------------------------------------------------------------------------------------|
+| `label`       | the label, with markup, in place of the prop                                                              |
+| `hint`        | the hint (`{id}-hint`), which the control names in `aria-describedby`; its attributes (`aria-live`) go on it |
+| `prefix`      | before the input, as GOV.UK's: a currency sign, an icon                                                   |
+| `suffix`      | after the input: a unit                                                                                   |
+| default       | a select's options of the page's own (an option's own `dir`), in place of `options`; the page marks the chosen one |
+
+A slot that prints nothing (only whitespace, or an `@if` that was false) counts as not given. The prefix and the suffix
+are hidden from a screen reader (`aria-hidden="true"`), as GOV.UK's are: the label says what they say ("Amount, in
+dollars").
+
+```blade
+<x-form-fields::field name="email" type="email" label="Email" :value="$user->email" required>
+    <x-slot:hint>We never share it.</x-slot:hint>
+</x-form-fields::field>
+```
+
+prints, refused (here and below with the views' indents trimmed),
+
+```html
+<div class="ff-field ff-field--error">
+    <label for="email" class="ff-label">Email</label>
+    <div id="email-hint" class="ff-hint">We never share it.</div>
+    <p id="email-error" class="ff-error"><span class="ff-visually-hidden">Error:</span> Enter a valid email address.</p>
+    <input id="email" type="email" name="email" value="a@" aria-invalid="true" aria-describedby="email-hint email-error" class="ff-input" required="required">
+</div>
+```
+
+and with a prefix and a suffix, its control
+
+```html
+<div class="ff-input__wrapper">
+    <div class="ff-input__prefix" aria-hidden="true">$</div>
+    <input id="amount" type="text" name="amount" class="ff-input" inputmode="decimal">
+    <div class="ff-input__suffix" aria-hidden="true">per item</div>
+</div>
+```
+
+A select is `<select class="ff-select">` with its `<option>`s, a textarea `<textarea class="ff-textarea">`. The
+control's class says what it is: `ff-input` only on an input HTML applies `readonly` to
+([`ControlType::takesReadOnly()`](#the-control)); a file is `ff-file`, a colour `ff-color`, a range `ff-range`, which
+CSS's `:read-only` always matches. So `.ff-input:read-only, .ff-textarea:read-only` styles exactly the controls a
+`readonly` shuts; the component adds no class of its own for it.
+
+### `<x-form-fields::checkbox>`
+
+One box with its label beside it, GOV.UK's single checkbox: the error line above, then the box, its label and its hint.
+A hidden `0` before the box posts when it is left unticked, so an untick is saved; it shares the box's `form` and
+`disabled`, so a shut box posts nothing to overwrite what is stored. The caller's attributes (`required`,
+`role="switch"`, …) go on the box.
+
+| Prop          | What it does                                                                                              |
+|---------------|-----------------------------------------------------------------------------------------------------------|
+| `name`        | as posted; required                                                                                       |
+| `label`       | the label's text; a `label` slot in its place takes markup (a link to the terms)                         |
+| `value`       | what the ticked box posts; `1` by default                                                                 |
+| `checked`     | ticked when no refused submit says otherwise                                                              |
+| `postsUntick` | whether the hidden `0` is drawn: yes by default, but for a list's box (`tags[]`), where a `0` would join the values ticked (asking for one there throws) |
+| `id`, `bag`, `key`, `readsError`, `refills`, `control` | as the field's (`control`: a settings toggle's `inputAttributes()`)              |
+| `wrapper`     | the outer `<div>`'s attributes, for layout only ([the wrapper](#the-wrapper))                             |
+
+Slots: `label`, `hint`.
+
+```html
+<div class="ff-field ff-field--checkbox ff-field--error">
+    <p id="terms-error" class="ff-error"><span class="ff-visually-hidden">Error:</span> Agree to the terms.</p>
+    <div class="ff-checkbox">
+        <input type="hidden" name="terms" value="0">
+        <input id="terms" type="checkbox" name="terms" value="1" aria-invalid="true" aria-describedby="terms-hint terms-error" class="ff-checkbox__input" required="required">
+        <label for="terms" class="ff-checkbox__label">I agree to the <a href="/terms">terms</a></label>
+        <div id="terms-hint" class="ff-hint ff-checkbox__hint">You can leave at any time.</div>
+    </div>
+</div>
+```
+
+### `<x-form-fields::radios>` and `<x-form-fields::radio>`
+
+A radio group, GOV.UK's: a `<fieldset>` marked by its error ([`radioGroupAttributes()`](#the-error)), its legend, hint
+and error line, then a radio per option, the first taking the field's id, the next `{id}-2`, so the summary's link
+reaches the first. The caller's attributes go on the fieldset, but `required`, which goes on each radio.
+
+| Prop          | What it does                                                                                              |
+|---------------|-----------------------------------------------------------------------------------------------------------|
+| `name`        | as posted; required                                                                                       |
+| `legend`      | the legend's text; a `legend` slot in its place takes markup                                              |
+| `options`     | labels by value, or a backed enum's cases, each labelled by its `label()` (a case without one throws)     |
+| `value`       | the radio ticked when no refused submit says otherwise, compared as text: a case as its value             |
+| `id`, `bag`, `key`, `readsError`, `refills` | as the field's                                                             |
+| `wrapper`     | the fieldset's attributes for layout ([the wrapper](#the-wrapper)), joined by the caller's own            |
+
+Slots: `legend`, `hint`, and the default slot: radios of the page's own layout (cards, a choice with parts), in place
+of `options`, each an `<x-form-fields::radio>` (props `name`, `position` from 1, `value`, `checked`, `id`, `bag`, `key`,
+`refills`; the caller's attributes on the input) with a label of the page's. A group with no legend, or with radios both
+by `options` and by the slot, or by neither, throws a `LogicException` as it renders.
+
+```blade
+<x-form-fields::radios name="method" legend="Payout method" :options="PayoutMethod::cases()" :value="$chosen" required />
+```
+
+```html
+<fieldset role="radiogroup" aria-invalid="true" aria-describedby="method-error" class="ff-field ff-field--radios ff-field--error">
+    <legend class="ff-legend">Payout method</legend>
+    <p id="method-error" class="ff-error"><span class="ff-visually-hidden">Error:</span> Choose how to be paid.</p>
+    <div class="ff-radios">
+        <div class="ff-radios__item">
+            <input id="method" type="radio" name="method" value="paypal" class="ff-radios__input" required="required">
+            <label for="method" class="ff-radios__label">PayPal</label>
+        </div>
+        <div class="ff-radios__item">
+            <input id="method-2" type="radio" name="method" value="crypto" class="ff-radios__input" required="required">
+            <label for="method-2" class="ff-radios__label">Crypto</label>
+        </div>
+    </div>
+</fieldset>
+```
+
+### `<x-form-fields::error>`
+
+The error line alone, for a widget no `Control` builds (a captcha's frame) or a refusal that names no one control:
+by `name` (with `id`, `bag` and `key` as its control's), or by the `control` it speaks for, or by an `error` already read
+(a `FieldError`). Nothing when the field
+was not refused. The caller's attributes go on the line; it never takes `role="alert"` (one throws): the refused control
+names it in `aria-describedby`, so a screen reader reads it there.
+
+```blade
+<x-form-fields::error name="cf-turnstile-response" id="captcha" />
+```
+
+```html
+<p id="captcha-error" class="ff-error"><span class="ff-visually-hidden">Error:</span> Solve the CAPTCHA.</p>
+```
+
+### `<x-form-fields::summary>`
+
+A refused form's error summary, GOV.UK's, at the form's top: a heading, then a line per refused field, each a plain
+link to its control ([the summary](#the-summary)); nothing when nothing was refused. Props `bag` and `ids`, as
+`ErrorSummary::of()` takes them; the caller's attributes go on it. It carries no live role: the refused field a script
+focuses reads its own line. `data-error-summary` and `tabindex="-1"` are there for a script to find and focus it:
+`@ismailnakkar/ui-behaviours` from 5.4 focuses `[data-error-summary]` first when the page loads under
+`data-focus-invalid`, so a screen reader hears what was refused before it goes through the fields.
+
+```blade
+<x-form-fields::summary :ids="['cf-turnstile-response' => 'captcha']" />
+```
+
+```html
+<div class="ff-error-summary" data-error-summary tabindex="-1">
+    <h2 class="ff-error-summary__title">There is a problem</h2>
+    <ul class="ff-error-summary__list">
+        <li><a href="#email">Enter your email.</a></li>
+        <li><a href="#captcha">Solve the CAPTCHA.</a></li>
+    </ul>
+</div>
+```
+
+### `<x-form-fields::flag-filter>`
+
+A list's filter on a yes-or-no column: a field's select of three states, blank for any, `1` for yes, `0` for no. It reads
+no error and refills no old input, as a filter no form refuses; its `value` is the list's query as given (`true`, `1` or
+`'1'` for yes, `false`, `0` or `'0'` for no, null or `''` for any). Props `name`, `label`, `value`, `id`, `labelHidden`,
+`yes`, `no`, `any` for the options' labels, the translations' when null, and `wrapper`. The caller's attributes go on the
+select.
+
+```blade
+<x-form-fields::flag-filter name="earnings_disabled" label="Earnings" yes="Disabled" no="Enabled" :value="$filters['earnings_disabled']" />
+```
+
+```html
+<div class="ff-field">
+    <label for="earnings_disabled" class="ff-label">Earnings</label>
+    <select id="earnings_disabled" name="earnings_disabled" class="ff-select">
+        <option value="">Any</option>
+        <option value="1">Disabled</option>
+        <option value="0" selected>Enabled</option>
+    </select>
+</div>
+```
+
+### The wrapper
+
+`field`, `checkbox`, `radios` and `flag-filter` take a `wrapper`, an array or a `ComponentAttributeBag` of attributes for
+their outer element, as GOV.UK Frontend's `formGroup`: for layout only (a grid column, a `data-*` a script reads). The
+package's classes come first and the wrapper's `class` is joined after them; values are raw and escaped here. An `id`, a
+`role` or an `aria-*` belongs to the control or the fieldset, and throws an `InvalidArgumentException`.
+
+```blade
+<x-form-fields::field name="city" label="City" :wrapper="['class' => 'col-md-6']" />
+```
+
+```html
+<div class="ff-field col-md-6">
+    <label for="city" class="ff-label">City</label>
+    <input id="city" type="text" name="city" class="ff-input">
+</div>
+```
+
+### A widget of the page's own
+
+There is no slot that replaces a component's control: the control is where the package's marks and refill live. A
+one-off widget (a read-only copy of a value, an input beside a live line of the page's) is composed of the primitives
+instead, with the package's ids, and its own element takes `Control::attributes($attributes, hinted: true)`, so
+`aria-invalid`, `aria-describedby` and old input stay the package's:
+
+- **`<x-form-fields::label>`**: `<label for="{id}" class="ff-label">`, the slot its text; `hidden` adds
+  `ff-visually-hidden`. Its `for` is the control's id: a `control`'s (a radio's by its place), else the id the control
+  built with the same `name`, `id`, `bag` and `key` takes. The caller's attributes go on it, a `for` dropped.
+- **`<x-form-fields::hint>`**: `<div id="{id}-hint" class="ff-hint">`, the slot its text, by the same `name`, `id`,
+  `bag`, `key`, `control` or `error`. The caller's attributes (`aria-live`) go on it, an `id` dropped.
+- **`<x-form-fields::error>`**: the line ([above](#x-form-fieldserror)), by the same.
+
+Each throws an `InvalidArgumentException` when given no name, control or error.
+
+```blade
+@php($account = FormFields\Control::of('account', value: $destination->account))
+<div @class(['ff-field', 'ff-field--error' => $account->error->refused()])>
+    <x-form-fields::label :control="$account">Account</x-form-fields::label>
+    <x-form-fields::hint :control="$account" aria-live="polite">{{ $methodLine }}</x-form-fields::hint>
+    <x-form-fields::error :control="$account" />
+    <input {{ $account->attributes(new Illuminate\View\ComponentAttributeBag(['class' => 'ff-input', 'dir' => 'ltr']), hinted: true) }}>
+</div>
+```
+
+prints, refused,
+
+```html
+<div class="ff-field ff-field--error">
+    <label for="account" class="ff-label">Account</label>
+    <div id="account-hint" class="ff-hint" aria-live="polite">Your PayPal email.</div>
+    <p id="account-error" class="ff-error"><span class="ff-visually-hidden">Error:</span> Enter a PayPal email.</p>
+    <input id="account" type="text" name="account" value="me@" aria-invalid="true" aria-describedby="account-hint account-error" class="ff-input" dir="ltr">
+</div>
+```
+
+A variant that keeps coming back across pages becomes a typed prop of a component in a later minor release, never a
+copy of the markup in an app.
+
+### The classes to style
+
+The package ships no CSS. An app styles these, and a refused control by `[aria-invalid="true"]`:
+
+| Class                                            | On                                                                         |
+|--------------------------------------------------|----------------------------------------------------------------------------|
+| `ff-field`                                       | a field's group: a field's or a checkbox's `<div>`, a radio group's `<fieldset>` |
+| `ff-field--error`                                | the group of a refused field                                               |
+| `ff-field--checkbox`, `ff-field--radios`         | a checkbox's group, a radio group                                          |
+| `ff-label`                                       | a field's label, an `<x-form-fields::label>`                               |
+| `ff-legend`                                      | a radio group's legend                                                     |
+| `ff-hint`                                        | a hint, an `<x-form-fields::hint>`                                         |
+| `ff-error`                                       | an error line                                                              |
+| `ff-visually-hidden`                             | read by a screen reader only: the error line's "Error:", a hidden label    |
+| `ff-input`                                       | an input that takes `readonly`                                             |
+| `ff-file`, `ff-color`, `ff-range`                | a file, a colour or a range input                                          |
+| `ff-select`, `ff-textarea`                       | a select, a textarea                                                       |
+| `ff-input__wrapper`, `ff-input__prefix`, `ff-input__suffix` | an input with a prefix or a suffix, and each                    |
+| `ff-checkbox`, `ff-checkbox__input`, `ff-checkbox__label`, `ff-checkbox__hint` | a checkbox's row, its box, label and hint    |
+| `ff-radios`, `ff-radios__item`, `ff-radios__input`, `ff-radios__label` | a group's radios, each row, its radio and label      |
+| `ff-error-summary`, `ff-error-summary__title`, `ff-error-summary__list` | the error summary, its heading and its list         |
+
+`ff-visually-hidden` must hide its text from sight only, as GOV.UK's does:
+
+```css
+.ff-visually-hidden {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+    user-select: none;
+}
+```
+
+### The words
+
+In `form-fields::messages`, nested by subject, shipped in en, ar, es and fr. An app rewords only the keys it changes,
+in `lang/vendor/form-fields/{locale}/messages.php`, which Laravel merges over the package's:
+
+| Key                     | English              | Where                                     |
+|-------------------------|----------------------|-------------------------------------------|
+| `error.prefix`          | `Error:`             | before every error line, visually hidden  |
+| `summary.title`         | `There is a problem` | the error summary's heading               |
+| `flag-filter.any`       | `Any`                | a flag filter's blank option              |
+| `flag-filter.yes`       | `Yes`                | a flag filter's `1`                       |
+| `flag-filter.no`        | `No`                 | a flag filter's `0`                       |
+
+## The core under your own markup
+
+An app that draws its own markup builds the control in its own component, once:
 
 ```php
 namespace App\View\Components\Ui;
@@ -313,6 +647,10 @@ caller's come escaped from the Blade tag. `$hinted` is the view's: the control c
 
 Both lines are shown when the field is refused: the hint, then the error, as the view draws them.
 
+`ControlType::takesReadOnly()` says whether HTML applies `readonly` to a type (text-like inputs, number, the date and
+time inputs, a textarea): CSS's `:read-only` matches every other control always, so a read-only look goes only on one
+that takes it.
+
 `ComponentAttributeBag` trims each value it prints, so an input's value loses spaces at its ends, as `TrimStrings`
 leaves a posted one.
 
@@ -338,9 +676,16 @@ message in the bag's order, saying what its error line says.
 
 ## Development
 
-`composer check` runs Pint (`--test`), PHPStan, then PHPUnit. It needs no database.
+`composer check` runs Pint (`--test`), PHPStan, then PHPUnit. It needs no database. `testbench.yaml` registers the
+service provider for PHPStan, so it sees the package's views.
 
 ## Upgrading
+
+### From 1.1
+
+Nothing changes: the components, their primitives and wrapper, their service provider and translations, and
+`ControlType::takesReadOnly()` are new.
+An app's own components keep working as they are.
 
 ### From 1.0
 

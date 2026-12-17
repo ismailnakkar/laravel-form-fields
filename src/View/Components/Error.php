@@ -15,9 +15,9 @@ use InvalidArgumentException;
 
 /**
  * `<x-form-fields::error>`: a field's error line alone, `<p id="{id}-error" class="ff-error">` after a visually hidden
- * "Error:", nothing when the field was not refused. For a widget no `Control` builds (a captcha's frame), or a
- * refusal that names no one control; the package's fields draw their own. It never takes `role="alert"`: the refused
- * control names it in `aria-describedby`, so a screen reader reads it there.
+ * "Error:", nothing when the field was not refused. For a widget no `Control` builds (a captcha's frame); the
+ * package's fields draw their own, and a refusal with no field on the page is a notice (`<x-form-fields::refusal>`).
+ * It never takes `role="alert"`: the refused control names it in `aria-describedby`, so a screen reader reads it there.
  */
 final class Error extends Component
 {

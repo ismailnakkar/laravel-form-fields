@@ -7,6 +7,7 @@ namespace FormFields\Tests;
 use FormFields\ErrorSummary;
 use FormFields\SummaryEntry;
 use Illuminate\Support\MessageBag;
+use InvalidArgumentException;
 
 final class ErrorSummaryTest extends TestCase
 {
@@ -89,6 +90,44 @@ final class ErrorSummaryTest extends TestCase
         $this->shareErrors(['rates.US' => 'Not a number.', 'rates.FR' => 'Too high.']);
 
         $this->assertSame(['#us-rate', '#rates'], self::hrefs(ErrorSummary::of(ids: ['rates' => 'rates', 'rates.US' => 'us-rate'])));
+    }
+
+    /** Two forms sharing the default bag: each summary lists only its own fields, a list named taking its items. */
+    public function test_only_lists_the_fields_named(): void
+    {
+        $this->shareErrors(['email' => 'Enter your email.', 'tags.1' => 'Tag 2 is too long.', 'rates.US' => 'Not a number.', 'password' => 'Enter a password.']);
+
+        $this->assertSame(['#email', '#tags-1', '#rates-US'], self::hrefs(ErrorSummary::of(only: ['email', 'tags[]', 'rates[US]'])));
+        $this->assertSame(['#rates-US'], self::hrefs(ErrorSummary::of(only: ['rates'])));
+        $this->assertSame(['#tags'], self::hrefs(ErrorSummary::of(ids: ['tags[]' => 'tags'], only: ['tags'])));
+        $this->assertSame([], ErrorSummary::of(only: []));
+    }
+
+    public function test_except_leaves_out_the_fields_named(): void
+    {
+        $this->shareErrors(['email' => 'Enter your email.', 'tags.1' => 'Tag 2 is too long.', 'rates.US' => 'Not a number.', 'password' => 'Enter a password.']);
+
+        $this->assertSame(['#tags-1', '#password'], self::hrefs(ErrorSummary::of(except: ['email', 'rates'])));
+        $this->assertSame(['#email', '#rates-US', '#password'], self::hrefs(ErrorSummary::of(except: ['tags.1'])));
+        $this->assertCount(4, ErrorSummary::of(except: []));
+    }
+
+    /** A list drawn as one control is one form's: any of it named keeps or leaves out its line whole, never in part. */
+    public function test_a_list_drawn_as_one_control_goes_whole(): void
+    {
+        $this->shareErrors(['tags.0' => 'Tag 1 is too long.', 'tags.1' => 'Tag 2 is too long.', 'email' => 'Enter your email.']);
+
+        $this->assertSame(['#email'], self::hrefs(ErrorSummary::of(ids: ['tags[]' => 'tags'], except: ['tags.0'])));
+        $this->assertSame(['#tags'], self::hrefs(ErrorSummary::of(ids: ['tags[]' => 'tags'], only: ['tags[1]'])));
+        $this->assertSame(['#tags-1', '#email'], self::hrefs(ErrorSummary::of(except: ['tags.0'])));
+    }
+
+    public function test_only_and_except_are_never_given_together(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('An error summary takes `only` or `except`, not both.');
+
+        ErrorSummary::of(only: ['email'], except: ['password']);
     }
 
     /**

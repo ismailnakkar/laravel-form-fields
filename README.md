@@ -1,6 +1,7 @@
 # laravel-form-fields
 
-Accessible Blade form fields. The package works out what a control must say; the app decides how it looks:
+Server-rendered form controls and their refusals, accessible, in Blade. The package works out what a control and a
+refusal must say; the app decides how they look:
 
 - its error, read once from the bag a refused submit flashed back, by its dotted key, and the ids of its error line
   (`{id}-error`) and its hint (`{id}-hint`);
@@ -10,12 +11,19 @@ Accessible Blade form fields. The package works out what a control must say; the
 - whether a checkbox or a radio is ticked, as a refused submit left it, and a radio's id by its place in its group,
   which every radio is given (GOV.UK's: the first takes the field's id);
 - a select's options, the chosen one compared as text;
-- a refused form's error summary: a line per refused field, each a link to its control's id.
+- a refused form's error summary: a line per refused field, each a link to its control's id;
+- the notice for a refusal no field on the page can mark (an expired link, a captcha whose widget is on another page),
+  focused as the page loads when nothing else is refused.
+
+What stays out, each someone else's: form builders (a page writes its own form and its fields), validation (Laravel's
+form requests), buttons, confirms and busy states (`@ismailnakkar/ui-behaviours`), captcha widgets (laravel-captcha),
+and editors and pickers (their own npm packages).
 
 Two ways to use it:
 
 - **[The components](#components)** (`<x-form-fields::field>`, `::checkbox`, `::radios`, `::error`, `::error-summary`,
-  `::flag-filter`, and the primitives `::label`, `::hint` and `::radio` for a widget of the page's own): one fixed markup in GOV.UK's order and patterns, with stable class names. The app keeps only its
+  `::refusal`, `::flag-filter`, and the primitives `::label`, `::hint` and `::radio` for a widget of the page's own):
+  one fixed markup in GOV.UK's order and patterns, with stable class names. The app keeps only its
   CSS, aimed at those classes and at `[aria-invalid="true"]`, and its words, in `lang/vendor/form-fields`. The package
   ships these views, their translations (en, ar, es, fr) and an auto-discovered service provider; it ships no CSS,
   config, routes or migrations, and publishes nothing.
@@ -191,9 +199,9 @@ by `options` and by the slot, or by neither, throws a `LogicException` as it ren
 
 ### `<x-form-fields::error>`
 
-The error line alone, for a widget no `Control` builds (a captcha's frame) or a refusal that names no one control:
-by `name` (with `id`, `bag` and `key` as its control's), or by the `control` it speaks for, or by an `error` already read
-(a `FieldError`). Nothing when the field
+The error line alone, for a widget no `Control` builds (a captcha's frame), on the page beside it; a refusal with no
+field on the page to mark is a [notice](#x-form-fieldsrefusal) instead. By `name` (with `id`, `bag` and `key` as its
+control's), or by the `control` it speaks for, or by an `error` already read (a `FieldError`). Nothing when the field
 was not refused. The caller's attributes go on the line; it never takes `role="alert"` (one throws): the refused control
 names it in `aria-describedby`, so a screen reader reads it there.
 
@@ -208,9 +216,10 @@ names it in `aria-describedby`, so a screen reader reads it there.
 ### `<x-form-fields::error-summary>`
 
 A refused form's error summary, GOV.UK's, at the form's top: a heading, then a line per refused field, each a plain
-link to its control ([the summary](#the-summary)); nothing when nothing was refused. Props `bag` and `ids`, as
-`ErrorSummary::of()` takes them; the caller's attributes go on it. It carries no live role: the refused field a script
-focuses reads its own line. `data-error-summary` and `tabindex="-1"` are there for a script to find and focus it:
+link to its control ([the summary](#the-summary)); nothing when nothing was refused. Props `bag`, `ids`, `only` and
+`except`, as `ErrorSummary::of()` takes them; the caller's attributes go on it. A `title` slot words the heading in
+place of `error-summary.title` (an empty one keeps it). It carries no live role: the refused field a script focuses
+reads its own line. `data-error-summary` and `tabindex="-1"` are there for a script to find and focus it:
 `@ismailnakkar/ui-behaviours` from 5.4 focuses `[data-error-summary]` first when the page loads under
 `data-focus-invalid`, so a screen reader hears what was refused before it goes through the fields.
 
@@ -225,6 +234,77 @@ focuses reads its own line. `data-error-summary` and `tabindex="-1"` are there f
         <li><a href="#email">Enter your email.</a></li>
         <li><a href="#captcha">Solve the CAPTCHA.</a></li>
     </ul>
+</div>
+```
+
+Two forms on one page that share the default bag (a sign-in and a sign-up side by side) give each summary its own
+fields, `only` or `except`, and a sign-in its own heading:
+
+```blade
+<x-form-fields::error-summary :only="['email', 'password']">
+    <x-slot:title>We could not sign you in</x-slot:title>
+</x-form-fields::error-summary>
+```
+
+### `<x-form-fields::refusal>`
+
+The notice for a refusal no field on the page can mark, so no error line says it and no error summary links it: a
+reset link expired (its address and token are hidden inputs), a captcha refused whose widget is on another page, an
+action of no fields refused (subscribe, cancel), a hidden input tampered with. Nothing when nothing was refused. A
+refused field on the page is its error line's and the summary's, never this: a page may print both, each for its own.
+
+| Prop       | What it does                                                                                              |
+|------------|-----------------------------------------------------------------------------------------------------------|
+| `name`     | the one field whose refusal it says, by name or key, brackets or dots                                     |
+| `keys`     | the fields whose refusals it says, in this order                                                          |
+| `bag`      | an error bag's name or a form's own `MessageBag`                                                          |
+| `message`  | a refusal given as is, read from no bag (a lock's wait worded by the page); null for none                 |
+| `live`     | `role="alert"`, for a notice that arrives without a page load (a script inserts it)                       |
+| `prefixed` | the visually hidden `refusal.prefix` ("Error:") before the messages; true by default                     |
+| `wrapper`  | the notice's attributes for layout, as the other components' ([the wrapper](#the-wrapper))                |
+
+It takes one of `name`, `keys` and `message`; given none, it says every refusal of the bag, for a page whose forms
+have no fields. Each field's message is the one its error line would say (`FieldError::of()`: its first, else its
+first item's); a message said by two fields is said once. One message is a paragraph, several a list. The default slot
+follows them (a link to start again, a button that fixes it). The caller's attributes go on the notice, after the
+wrapper's; a `class` joins the package's.
+
+It carries no live role: one drawn with the page is read when it takes the focus. `data-focus-invalid-fallback` and
+`tabindex="-1"` are there for `@ismailnakkar/ui-behaviours` from 5.3: under `data-focus-invalid`, it focuses the
+notice as the page loads when no error summary or refused field takes the focus, so a screen reader hears the refusal.
+Inside a `<dialog>` it is skipped (the dialog's `autofocus` owns the focus there). `live` is for one a script inserts
+into a page already read; a caller's own `role` throws an `InvalidArgumentException`, as do two of `name`, `keys` and
+`message`.
+
+```blade
+<x-form-fields::refusal :keys="['email', 'token']" />
+```
+
+prints, refused,
+
+```html
+<div class="ff-refusal" tabindex="-1" data-focus-invalid-fallback>
+    <span class="ff-visually-hidden">Error:</span>
+    <p class="ff-refusal__message">This password reset link has expired.</p>
+</div>
+```
+
+and with several messages and a slot,
+
+```blade
+<x-form-fields::refusal :keys="['file-ids', 'action']" bag="files">
+    <a href="/files">Back to your files</a>
+</x-form-fields::refusal>
+```
+
+```html
+<div class="ff-refusal" tabindex="-1" data-focus-invalid-fallback>
+    <span class="ff-visually-hidden">Error:</span>
+    <ul class="ff-refusal__list">
+        <li>Pick a file.</li>
+        <li>Pick an action.</li>
+    </ul>
+    <div class="ff-refusal__extra"><a href="/files">Back to your files</a></div>
 </div>
 ```
 
@@ -253,8 +333,9 @@ select.
 
 ### The wrapper
 
-`field`, `checkbox`, `radios` and `flag-filter` take a `wrapper`, an array or a `ComponentAttributeBag` of attributes for
-their outer element, as GOV.UK Frontend's `formGroup`: for layout only (a grid column, a `data-*` a script reads). The
+`field`, `checkbox`, `radios`, `flag-filter` and `refusal` take a `wrapper`, an array or a `ComponentAttributeBag` of
+attributes for their outer element (a refusal's one element), as GOV.UK Frontend's `formGroup`: for layout only (a grid
+column, a `data-*` a script reads). The
 package's classes come first and the wrapper's `class` is joined after them; values are raw and escaped here. An `id`, a
 `role` or an `aria-*` belongs to the control or the fieldset, and throws an `InvalidArgumentException`.
 
@@ -322,7 +403,7 @@ The package ships no CSS. An app styles these, and a refused control by `[aria-i
 | `ff-legend`                                      | a radio group's legend                                                     |
 | `ff-hint`                                        | a hint, an `<x-form-fields::hint>`                                         |
 | `ff-error`                                       | an error line                                                              |
-| `ff-visually-hidden`                             | read by a screen reader only: the error line's "Error:", a hidden label    |
+| `ff-visually-hidden`                             | read by a screen reader only: an error line's or a notice's "Error:", a hidden label |
 | `ff-input`                                       | an input that takes `readonly`                                             |
 | `ff-file`, `ff-color`, `ff-range`                | a file, a colour or a range input                                          |
 | `ff-select`, `ff-textarea`                       | a select, a textarea                                                       |
@@ -330,6 +411,7 @@ The package ships no CSS. An app styles these, and a refused control by `[aria-i
 | `ff-checkbox`, `ff-checkbox__input`, `ff-checkbox__label`, `ff-checkbox__hint` | a checkbox's row, its box, label and hint    |
 | `ff-radios`, `ff-radios__item`, `ff-radios__input`, `ff-radios__label` | a group's radios, each row, its radio and label      |
 | `ff-error-summary`, `ff-error-summary__title`, `ff-error-summary__list` | the error summary, its heading and its list         |
+| `ff-refusal`, `ff-refusal__message`, `ff-refusal__list`, `ff-refusal__extra` | a refusal notice, its one message, its list of several, and its slot |
 
 `ff-visually-hidden` must hide its text from sight only, as GOV.UK's does:
 
@@ -360,6 +442,7 @@ in `lang/vendor/form-fields/{locale}/messages.php`, which Laravel merges over th
 | `flag-filter.any`       | `Any`                | a flag filter's blank option              |
 | `flag-filter.yes`       | `Yes`                | a flag filter's `1`                       |
 | `flag-filter.no`        | `No`                 | a flag filter's `0`                       |
+| `refusal.prefix`        | `Error:`             | before a refusal notice's messages, visually hidden |
 
 ## The core under your own markup
 
@@ -656,9 +739,9 @@ leaves a posted one.
 
 ### The summary
 
-`ErrorSummary::of($bag = 'default', $ids = [])` gives a refused form's summary lines, a `SummaryEntry` each: `key` (the
-field's dotted key), `id` (its control's), `message` and `href` (`#` and the id). A field is listed once, at its first
-message in the bag's order, saying what its error line says.
+`ErrorSummary::of($bag = 'default', $ids = [], $only = null, $except = null)` gives a refused form's summary lines, a
+`SummaryEntry` each: `key` (the field's dotted key), `id` (its control's), `message` and `href` (`#` and the id). A
+field is listed once, at its first message in the bag's order, saying what its error line says.
 
 - **The ids meet by default.** Each line is read by `FieldError::of()`, as the field's control reads its own: the id is
   the key as an id after a named bag's name (`#rates-US`, `#invite-email`), the one a control built with no `id` takes.
@@ -673,6 +756,11 @@ message in the bag's order, saying what its error line says.
   An item not named, nor any field above it, is its own field: one control per row (`urls[1]`, or `urls[]` with its
   row's `key`) gets a line per refused row (`#urls-1`). A named field takes the items under it that no nearer named
   field takes.
+- **`$only` or `$except`**, never both (an `InvalidArgumentException`), for forms that share a bag: the fields to
+  list, or to leave out, named as in `$ids` (name or key, brackets or dots). A list named takes its items: `['tags']`
+  takes `tags.0` and `tags.2`, `['rates']` takes `rates.US`. A line is matched by its field, so a list drawn as one
+  control (`$ids` `['tags[]' => 'tags']`) is kept or left out whole when any of it is named (`tags.0`). `only: []`
+  lists nothing; `except: []` leaves nothing out.
 
 ## Development
 
@@ -680,6 +768,16 @@ message in the bag's order, saying what its error line says.
 service provider for PHPStan, so it sees the package's views.
 
 ## Upgrading
+
+### From 2.0
+
+Nothing changes: `ErrorSummary::of()` and `<x-form-fields::error-summary>` take `only` and `except`, and the component
+a `title` slot, all optional. `<x-form-fields::refusal>`, its classes and its `refusal.prefix` key are new; an app that
+rewords the package's keys adds `refusal.prefix` if it wants its own word.
+
+```bash
+composer require ismailnakkar/laravel-form-fields:^2.1
+```
 
 ### From 1.2
 

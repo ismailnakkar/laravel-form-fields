@@ -14,4 +14,7 @@ return [
         'yes' => 'Yes',
         'no'  => 'No',
     ],
+    'refusal' => [
+        'prefix' => 'Error:',
+    ],
 ];

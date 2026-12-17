@@ -1,6 +1,6 @@
 {
     "name": "ismailnakkar/laravel-form-fields",
-    "description": "Accessible Blade form fields: a field's error read once from the bag, aria-invalid and aria-describedby, the posted name, old input refilled, a select's options and a refused form's error summary, as a core under the app's own markup or as components of one fixed, tested markup that the app styles.",
+    "description": "Accessible Blade form fields: a field's error read once from the bag, aria-invalid and aria-describedby, the posted name, old input refilled, a select's options, a refused form's error summary and the notice for a refusal no field marks, as a core under the app's own markup or as components of one fixed, tested markup that the app styles.",
     "keywords": [
         "laravel",
         "blade",

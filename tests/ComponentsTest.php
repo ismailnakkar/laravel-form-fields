@@ -460,6 +460,133 @@ final class ComponentsTest extends TestCase
         );
     }
 
+    /** Two forms sharing the default bag: each summary lists only its own fields. */
+    public function test_a_summary_of_some_fields(): void
+    {
+        $this->shareErrors(['email' => 'Enter your email.', 'name' => 'Enter your name.']);
+
+        $this->assertHtml(
+            '<div class="ff-error-summary" data-error-summary tabindex="-1"><h2 class="ff-error-summary__title">There is a problem</h2>'
+            . '<ul class="ff-error-summary__list"><li><a href="#email">Enter your email.</a></li></ul></div>',
+            '<x-form-fields::error-summary :only="[\'email\']" />',
+        );
+        $this->assertHtml(
+            '<div class="ff-error-summary" data-error-summary tabindex="-1"><h2 class="ff-error-summary__title">There is a problem</h2>'
+            . '<ul class="ff-error-summary__list"><li><a href="#name">Enter your name.</a></li></ul></div>',
+            '<x-form-fields::error-summary :except="[\'email\']" />',
+        );
+        $this->assertHtml('', '<x-form-fields::error-summary :only="[\'password\']" />');
+    }
+
+    public function test_a_summary_given_only_and_except_throws(): void
+    {
+        $this->shareErrors(['email' => 'Enter your email.']);
+        $this->expectException(ViewException::class);
+        $this->expectExceptionMessage('takes `only` or `except`, not both');
+
+        Blade::render('<x-form-fields::error-summary :only="[\'email\']" :except="[\'name\']" />');
+    }
+
+    /** A `title` slot words the heading in place of `error-summary.title`; an empty one leaves the default. */
+    public function test_a_summarys_title_slot(): void
+    {
+        $this->shareErrors(['email' => 'Enter your email.']);
+
+        $this->assertHtml(
+            '<div class="ff-error-summary" data-error-summary tabindex="-1"><h2 class="ff-error-summary__title">We could not sign you <em>in</em></h2>'
+            . '<ul class="ff-error-summary__list"><li><a href="#email">Enter your email.</a></li></ul></div>',
+            '<x-form-fields::error-summary><x-slot:title>We could not sign you <em>in</em></x-slot:title></x-form-fields::error-summary>',
+        );
+        $this->assertHtml(
+            '<div class="ff-error-summary" data-error-summary tabindex="-1"><h2 class="ff-error-summary__title">There is a problem</h2>'
+            . '<ul class="ff-error-summary__list"><li><a href="#email">Enter your email.</a></li></ul></div>',
+            '<x-form-fields::error-summary><x-slot:title> {{-- none --}} </x-slot:title></x-form-fields::error-summary>',
+        );
+    }
+
+    /**
+     * A refusal no field on the page marks: one notice, focused on load as ui-behaviours' fallback, its message as the
+     * field's line would say it; the caller's attributes on it, its tabindex the package's; nothing when not refused.
+     */
+    public function test_a_refusal_by_name(): void
+    {
+        $this->shareErrors(['token' => ['This link has expired.', 'Ask for a new one.'], 'settings.min' => 'Too low.']);
+
+        $this->assertHtml(
+            '<div class="ff-refusal page-notice" id="expired" tabindex="-1" data-focus-invalid-fallback><span class="ff-visually-hidden">Error:</span>'
+            . '<p class="ff-refusal__message">This link has expired.</p></div>',
+            '<x-form-fields::refusal name="token" class="page-notice" id="expired" tabindex="0" data-focus-invalid-fallback="no" />',
+        );
+        $this->assertHtml(
+            '<div class="ff-refusal" tabindex="-1" data-focus-invalid-fallback><span class="ff-visually-hidden">Error:</span>'
+            . '<p class="ff-refusal__message">Too low.</p></div>',
+            '<x-form-fields::refusal name="settings[min]" />',
+        );
+        $this->assertHtml('', '<x-form-fields::refusal name="email" />');
+    }
+
+    /** Several keys: a list in the order given, each message once; a named bag or a form's own messages. */
+    public function test_a_refusal_of_several_keys_and_bags(): void
+    {
+        $this->shareErrors(['file-ids' => 'Pick a file.', 'action' => 'Pick an action.', 'folder-ids' => 'Pick a file.', 'name' => 'Enter a name.'], 'files');
+
+        $this->assertHtml(
+            '<div class="ff-refusal" tabindex="-1" data-focus-invalid-fallback><span class="ff-visually-hidden">Error:</span>'
+            . '<ul class="ff-refusal__list"><li>Pick an action.</li><li>Pick a file.</li></ul></div>',
+            '<x-form-fields::refusal :keys="[\'action\', \'file-ids\', \'folder-ids\', \'parent_id\']" bag="files" />',
+        );
+        $this->assertHtml('', '<x-form-fields::refusal :keys="[\'action\']" />');
+        $this->assertHtml('', '<x-form-fields::refusal :keys="[]" bag="files" />');
+        $this->assertHtml(
+            '<div class="ff-refusal" tabindex="-1" data-focus-invalid-fallback><span class="ff-visually-hidden">Error:</span>'
+            . '<p class="ff-refusal__message">The status is not one of the choices.</p></div>',
+            '<x-form-fields::refusal name="status" :bag="$own" />',
+            ['own' => new MessageBag(['status' => 'The status is not one of the choices.'])],
+        );
+    }
+
+    /** Given no name or keys, every refusal of the bag, in its order: a page whose forms have no fields. */
+    public function test_a_refusal_of_the_whole_bag(): void
+    {
+        $this->shareErrors(['plan' => 'This plan is no longer offered.', 'tags.1' => 'Not a tag.']);
+
+        $this->assertHtml(
+            '<div class="ff-refusal" tabindex="-1" data-focus-invalid-fallback><span class="ff-visually-hidden">Error:</span>'
+            . '<ul class="ff-refusal__list"><li>This plan is no longer offered.</li><li>Not a tag.</li></ul></div>',
+            '<x-form-fields::refusal />',
+        );
+        $this->assertHtml('', '<x-form-fields::refusal bag="invite" />');
+    }
+
+    /** A message given as is, the slot after it, `live` for one a script inserts, no prefix, and the wrapper. */
+    public function test_a_refusals_message_slot_live_prefix_and_wrapper(): void
+    {
+        $this->assertHtml(
+            '<div class="ff-refusal mb-4 compact" data-step="2" role="alert" tabindex="-1" data-focus-invalid-fallback>'
+            . '<p class="ff-refusal__message">Too many guesses.</p><div class="ff-refusal__extra"><a href="/start">Start again</a></div></div>',
+            '<x-form-fields::refusal :message="$wait" live :prefixed="false" :wrapper="[\'class\' => \'mb-4\', \'data-step\' => \'2\']" class="compact">'
+            . '<a href="/start">Start again</a></x-form-fields::refusal>',
+            ['wait' => 'Too many guesses.'],
+        );
+        $this->assertHtml('', '<x-form-fields::refusal :message="null">Never shown.</x-form-fields::refusal>');
+        $this->assertHtml(
+            '<div class="ff-refusal" tabindex="-1" data-focus-invalid-fallback><span class="ff-visually-hidden">Error:</span>'
+            . '<p class="ff-refusal__message">Expired.</p></div>',
+            '<x-form-fields::refusal message="Expired."> @if (false) Never. @endif </x-form-fields::refusal>',
+        );
+    }
+
+    /** One source only; its role is the package's (`live`); its wrapper is for layout. */
+    public function test_a_refusal_takes_one_source_no_role_and_a_layout_wrapper(): void
+    {
+        $this->shareErrors(['token' => 'Expired.']);
+
+        $this->assertStringContainsString('takes one of `name`, `keys` and `message`', $this->refusal('<x-form-fields::refusal name="token" :keys="[\'email\']" />'));
+        $this->assertStringContainsString('takes one of `name`, `keys` and `message`', $this->refusal('<x-form-fields::refusal name="token" message="Expired." />'));
+        $this->assertStringContainsString('A refusal takes no role', $this->refusal('<x-form-fields::refusal name="token" role="alert" />'));
+        $this->assertStringContainsString('A wrapper takes no [aria-label]', $this->refusal('<x-form-fields::refusal name="token" :wrapper="[\'aria-label\' => \'x\']" />'));
+    }
+
     /** Three states: blank for any, `1` for yes, `0` for no, chosen by the list's filter as given. */
     public function test_a_flag_filters_selection(): void
     {
@@ -607,8 +734,10 @@ final class ComponentsTest extends TestCase
         $this->assertHtml(
             '<div class="ff-error-summary" data-error-summary tabindex="-1"><h2 class="ff-error-summary__title">Il y a un problème</h2>'
             . '<ul class="ff-error-summary__list"><li><a href="#email">Adresse invalide.</a></li></ul></div>'
-            . '<p id="email-error" class="ff-error"><span class="ff-visually-hidden">Erreur :</span> Adresse invalide.</p>',
-            '<x-form-fields::error-summary /><x-form-fields::error name="email" />',
+            . '<p id="email-error" class="ff-error"><span class="ff-visually-hidden">Erreur :</span> Adresse invalide.</p>'
+            . '<div class="ff-refusal" tabindex="-1" data-focus-invalid-fallback><span class="ff-visually-hidden">Erreur :</span>'
+            . '<p class="ff-refusal__message">Adresse invalide.</p></div>',
+            '<x-form-fields::error-summary /><x-form-fields::error name="email" /><x-form-fields::refusal name="email" />',
         );
     }
 

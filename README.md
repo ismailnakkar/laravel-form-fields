@@ -38,7 +38,7 @@ and class names, are a promise, pinned by tests: a change to one is a major rele
 Needs PHP 8.4+ and Laravel 13.10+.
 
 ```bash
-composer require ismailnakkar/laravel-form-fields:^2.0
+composer require ismailnakkar/laravel-form-fields
 ```
 
 The service provider is discovered by itself.
